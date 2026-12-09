@@ -7,445 +7,156 @@
 <link rel="manifest" href="manifest.json">
 <title>Monitoring Harian Pompa</title>
 <style>
-  :root {
-    --green: #006837;
-    --green-dark: #004d29;
-    --ink: #1b2420;
-    --muted: #5d6b64;
-    --line: #d2dbd5;
-    --bg: #f1f5f2;
-    --card: #ffffff;
-    --red: #c62828;
-    --red-bg: #fdeceb;
-    --radius: 8px;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
-  }
-
-  /* Bilah status: koneksi, antrean, sinkron */
-  .bar {
-    position: sticky; top: 0; z-index: 10;
-    display: flex; align-items: center; gap: 12px;
-    padding: 10px 16px;
-    background: var(--green); color: #fff;
-  }
-  .net { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-  .net::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
-  .net.on::before  { background: #7dffb0; }
-  .net.off::before { background: #ffb4a8; }
-  .queue { margin-left: auto; font-size: 14px; }
-  .bar button {
-    background: transparent; color: #fff; border: 1.5px solid #fff;
-    border-radius: var(--radius); padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600;
-  }
-  .bar button:disabled { opacity: .45; }
-
-  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
-  h1 { margin: 8px 0 2px; font-size: 26px; line-height: 1.2; color: var(--green-dark); }
-  .sub { margin: 0 0 20px; color: var(--muted); }
-
-  .revisi {
-    margin: 0 0 16px; padding: 12px 14px;
-    background: #fff7e0; border: 1px solid #e3c25a; border-radius: var(--radius);
-  }
-  .revisi p { margin: 0 0 8px; }
-  .revisi[hidden], .u-flag[hidden] { display: none; }
-
-  fieldset { margin: 0 0 16px; padding: 0; border: 0; }
-  .card {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
-  }
-  h2 { margin: 0 0 12px; font-size: 18px; }
-
-  label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
-  label:last-child { margin-bottom: 0; }
-  input[type=text], input[type=date], input[type=number], select, textarea {
-    display: block; width: 100%; margin-top: 4px; padding: 10px 12px;
-    font: inherit; font-size: 17px; color: var(--ink);
-    background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius);
-  }
-  textarea { min-height: 96px; resize: vertical; }
-  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
-    outline: 3px solid #3d9b6b; outline-offset: 1px;
-  }
-
-  .shift { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-  .shift label { margin: 0; }
-  .shift input { position: absolute; opacity: 0; }
-  .shift span {
-    display: block; text-align: center; padding: 10px; font-size: 16px; font-weight: 700;
-    color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius);
-  }
-  .shift input:checked + span { background: var(--green); border-color: var(--green); color: #fff; }
-  .shift input:focus-visible + span { outline: 3px solid #3d9b6b; outline-offset: 1px; }
-
-  /* Kartu unit pompa: garis kiri menandakan status */
-  .unit {
-    margin-bottom: 12px; padding: 12px 12px 12px 14px;
-    background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--green);
-    border-radius: var(--radius);
-  }
-  .unit.abnormal { border-left-color: var(--red); }
-  .unit-head { display: flex; gap: 8px; margin-bottom: 10px; }
-  .unit-head input { margin-top: 0; font-weight: 700; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .pair label { margin: 0; }
-  input.alert { background: var(--red-bg); border-color: var(--red); color: var(--red); font-weight: 700; }
-  .u-flag { margin: 10px 0 0; font-size: 14px; color: var(--red); font-weight: 600; }
-
-  .legend { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
-
-  button { font: inherit; cursor: pointer; }
-  .btn {
-    padding: 12px 16px; font-weight: 700; border-radius: var(--radius);
-    border: 1.5px solid var(--green); background: #fff; color: var(--green);
-  }
-  .btn.primary { background: var(--green); color: #fff; }
-  .btn.block { display: block; width: 100%; }
-  .ghost { background: transparent; border: 0; color: var(--red); font-weight: 600; padding: 0 8px; }
-  .actions { display: grid; gap: 10px; }
-  @media (min-width: 520px) { .actions { grid-template-columns: 1fr 1fr 1.4fr; } }
-
-  #toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    max-width: calc(100% - 32px); padding: 12px 16px;
-    background: var(--ink); color: #fff; border-radius: var(--radius); font-weight: 600;
-    opacity: 0; pointer-events: none; transition: opacity .2s;
-  }
-  #toast.show { opacity: 1; }
-  #toast.error { background: var(--red); }
+:root{--g:#006837;--gd:#004d29;--ink:#1b2420;--mut:#5d6b64;--line:#d2dbd5;--bg:#f1f5f2;--red:#c62828;--rbg:#fdeceb;--r:8px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--g);color:#fff}
+.net{font-weight:600}.net::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:#7dffb0}
+.net.off::before{background:#ffb4a8}
+.q{margin-left:auto;font-size:14px}
+.bar button{background:none;color:#fff;border:1.5px solid #fff;border-radius:var(--r);padding:6px 12px;font:inherit;font-size:14px;font-weight:600}
+.bar button:disabled{opacity:.45}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 48px}
+h1{margin:6px 0 2px;font-size:26px;color:var(--gd)}.sub{margin:0 0 16px;color:var(--mut)}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut)}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px 10px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:6px}
+textarea{min-height:80px}
+:focus-visible{outline:3px solid #3d9b6b;outline-offset:1px}
+.rev{margin:0 0 16px;padding:12px 14px;background:#fff7e0;border:1px solid #e3c25a;border-radius:var(--r)}
+.rev[hidden]{display:none}
+.rev p{margin:0 0 8px}
+.hint{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.wrap{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
+table{border-collapse:separate;border-spacing:0;min-width:100%;background:#fff}
+th,td{padding:5px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:150px;text-align:left}
+td input,td select{margin:0;padding:7px 8px}
+thead th{position:sticky;top:0;z-index:3;background:#e4efe8;vertical-align:top}
+.c1{position:sticky;left:0;z-index:2;min-width:190px;background:#f6f9f7;font-weight:600;font-size:14px}
+thead .c1{z-index:4;background:#e4efe8}
+.c1 small{color:var(--mut);font-weight:400}
+.uh{display:flex;gap:4px;margin-bottom:4px}.uh input{margin:0;font-weight:700}
+.uh .x{border:0;background:none;color:var(--red);font-size:22px;line-height:1;padding:0 6px;cursor:pointer}
+th select{margin:0}
+.sec td{background:var(--g);color:#fff;font-weight:700}
+.sub td{background:#e4efe8;font-weight:700;font-size:13px}
+input.alert{background:var(--rbg);border-color:var(--red);color:var(--red);font-weight:700}
+.btn{padding:12px 16px;font:inherit;font-weight:700;border-radius:var(--r);border:1.5px solid var(--g);background:#fff;color:var(--g);cursor:pointer}
+.btn.p{background:var(--g);color:#fff}
+.acts{display:grid;gap:10px}@media(min-width:560px){.acts{grid-template-columns:1fr 1fr 1.4fr}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 16px;background:var(--ink);color:#fff;border-radius:var(--r);font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}#toast.err{background:var(--red)}
 </style>
 </head>
 <body>
-
-<div class="bar">
-  <span id="net" class="net on">Online</span>
-  <span class="queue">Antrean: <strong id="qcount">0</strong> laporan</span>
-  <button type="button" id="btn-sync">Sync sekarang</button>
-</div>
-
+<div class="bar"><span id="net" class="net">Online</span><span class="q">Antrean: <b id="qc">0</b> laporan</span><button type="button" id="sync">Sync sekarang</button></div>
 <main>
-  <h1>Monitoring harian pompa</h1>
-  <p class="sub">Mine water management &amp; dewatering operations</p>
-
-  <div id="revisi" class="revisi" hidden>
-    <p><strong>Mode revisi laporan terakhir</strong> (<span id="revisi-info"></span>)<br>
-       Perbaiki angka yang salah, lalu tekan <strong>Update revisi</strong> untuk menimpa data sebelumnya.</p>
-    <button type="button" id="btn-batal" class="btn">Batal revisi</button>
-  </div>
-
-  <form id="form" novalidate>
-    <div class="card">
-      <h2>Shift dan petugas</h2>
-      <label>Lokasi kerja
-        <select id="lokasi" required><option value="">Pilih lokasi</option></select>
-      </label>
-      <label>Tanggal
-        <input type="date" id="tanggal" required>
-      </label>
-      <fieldset>
-        <legend style="font-size:14px;font-weight:600;color:var(--muted)">Shift</legend>
-        <div class="shift">
-          <label><input type="radio" name="shift" value="DAY"><span>Day</span></label>
-          <label><input type="radio" name="shift" value="NIGHT"><span>Night</span></label>
-        </div>
-      </fieldset>
-      <label>Operator (dibuat oleh)
-        <input type="text" id="operator" autocomplete="name" required>
-      </label>
-      <label>Supervisor (diperiksa oleh)
-        <input type="text" id="supervisor" required>
-      </label>
-    </div>
-
-    <div class="card">
-      <h2>Unit pompa</h2>
-      <p class="legend">Kolom berubah merah jika vibrasi lebih dari 7,9 mm/s atau temperatur lebih dari 100 °C.</p>
-      <div id="units"></div>
-      <button type="button" id="btn-add" class="btn block">+ Tambah unit pompa (2 unit)</button>
-    </div>
-
-    <div class="card">
-      <h2>Catatan lapangan</h2>
-      <label>Temuan abnormal atau keterangan lain
-        <textarea id="catatan"></textarea>
-      </label>
-    </div>
-
-    <div class="actions">
-      <button type="button" id="btn-edit" class="btn">Edit laporan terakhir</button>
-      <button type="button" id="btn-clear" class="btn">Bersihkan semua</button>
-      <button type="submit" id="btn-submit" class="btn primary">Kirim laporan</button>
-    </div>
-  </form>
+<h1>Monitoring harian pompa</h1>
+<p class="sub">Mine water management &amp; dewatering operations</p>
+<div id="rev" class="rev" hidden><p><strong>Mode revisi laporan terakhir</strong> (<span id="revinfo"></span>)<br>Perbaiki angka yang salah, lalu tekan <strong>Update revisi</strong> untuk menimpa data sebelumnya.</p><button type="button" id="cancel" class="btn">Batal revisi</button></div>
+<form id="form" novalidate>
+<div class="card grid">
+<label>Lokasi kerja<input id="lokasi" placeholder="Contoh: Sump Asahan"></label>
+<label>Tanggal<input id="tanggal" type="date"></label>
+<label>Shift<select id="shift"><option value="DAY">DAY</option><option value="NIGHT">NIGHT</option></select></label>
+<label>Operator (dibuat oleh)<input id="operator" placeholder="Nama mekanik / operator" autocomplete="name"></label>
+<label>Supervisor (diperiksa oleh)<input id="supervisor" placeholder="Nama supervisor"></label>
+</div>
+<div class="card">
+<p class="hint">Kolom otomatis berwarna merah jika vibrasi lebih dari 7,9 mm/s atau temperatur lebih dari 100 °C. Geser tabel ke samping untuk melihat unit lain.</p>
+<div class="wrap"><table id="tbl"></table></div>
+<button type="button" id="add" class="btn">+ Tambah unit pompa (2 unit)</button>
+</div>
+<div class="card"><label>Catatan lapangan / temuan abnormal<textarea id="catatan" placeholder="Tuliskan jika ada vibrasi tinggi, kebocoran seal, atau status standby..."></textarea></label></div>
+<div class="acts"><button type="button" id="edit" class="btn">Edit laporan terakhir</button><button type="button" id="clear" class="btn">Bersihkan semua</button><button type="submit" id="submit" class="btn p">Submit data</button></div>
+</form>
 </main>
-
 <div id="toast" role="status" aria-live="polite"></div>
-
 <script>
-/* ============ PENGATURAN ============ */
-const CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',   // tempel URL /exec dari Apps Script
-  LIMIT_VIB: 7.9,
-  LIMIT_TEMP: 100,
-  LOKASI: ['SUMP JATILUHUR', 'SUMP ASAHAN', 'CENTRAL WARA-PPA', 'PIT 1 WARA-AI', 'SUMP RIAM KANAN'], // ubah sesuai lokasi kerja
-  UNITS_PER_ADD: 2
-};
-
-/* ============ UTILITAS ============ */
-const KEY = { queue: 'pompa.queue', last: 'pompa.last', who: 'pompa.who' };
-const $ = (s, el = document) => el.querySelector(s);
-
-const store = {
-  get(k, fallback) {
-    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; }
-    catch (e) { return fallback; }
-  },
-  set(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
-  }
-};
-
-const uid = () => 'R' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const today = () => {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-};
-
-let revisionId = null;
-let unitCount = 0;
-let toastTimer;
-
-function toast(msg, isError) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.className = 'show' + (isError ? ' error' : '');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = ''; }, 3800);
+const CONFIG={API_URL:'https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',ADD:2,
+ TYPES:['WILO FD 200 EM','WILO FD 200 H','WILO FD 150','KSB LSA 6x8','KSB LCC 150','KSB ISPD 150 HH']};
+const POS=[['pn','Pompa, posisi NDE'],['pd','Pompa, posisi DE'],['dd','Driver, posisi DE'],['dn','Driver, posisi NDE']];
+const AX=[['a','(A) Axial'],['h','(H) Horizontal'],['v','(V) Vertical']];
+const N=(k,l,u,s)=>({k,l,u,t:'number',s:s||'any'});
+const ROWS=[{k:'waktu',l:'Waktu pengambilan',u:'WITA',t:'time'},
+ {k:'driver',l:'Driver',t:'select',o:['Diesel Engine','Elektrik Motor']},
+ {k:'status',l:'Status',t:'select',o:['RUN','STDBY','BD']},
+ N('flow','Flow (Q)','m³/h'),N('pd','Discharge pressure (Pd)','bar'),N('ps','Suction pressure (Ps)','bar'),
+ N('speed','Speed','rpm','1'),N('sg','SG'),N('hm','Hour meter (HM)','hour'),N('wl','Water level','m'),
+ {sec:'Vibrasi (maks 7,9 mm/s)'}];
+POS.forEach(p=>{ROWS.push({sub:p[1]});AX.forEach(a=>{const r=N('v_'+p[0]+'_'+a[0],a[1],'mm/s','0.1');r.max=7.9;ROWS.push(r)})});
+ROWS.push({sec:'Temperatur (maks 100 °C)'});
+POS.forEach(p=>{const r=N('t_'+p[0],p[1],'°C','0.1');r.max=100;ROWS.push(r)});
+const BY={};ROWS.forEach(r=>{if(r.k)BY[r.k]=r});
+const KEY={q:'pompa2.queue',last:'pompa2.last',who:'pompa2.who'};
+const $=s=>document.querySelector(s);
+const store={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>'R'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const over=(k,v)=>BY[k]&&BY[k].max&&parseFloat(v)>BY[k].max;
+let units=[],revId=null,seq=0,tt;
+function toast(m,e){const t=$('#toast');t.textContent=m;t.className='show'+(e?' err':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3800)}
+const opts=(list,val,ph)=>'<option value="">'+ph+'</option>'+list.map(o=>'<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>').join('');
+function newUnit(){seq++;return{nama:'Pompa '+seq,tipe:''}}
+function render(){
+ const n=units.length;
+ let h='<thead><tr><th class="c1">Deskripsi / parameter</th>';
+ units.forEach((u,i)=>{h+='<th><div class="uh"><input data-i="'+i+'" data-k="nama" value="'+esc(u.nama)+'" placeholder="Unit pompa" aria-label="Nama unit '+(i+1)+'">'+(n>1?'<button type="button" class="x" data-del="'+i+'" aria-label="Hapus unit">×</button>':'')+'</div><select data-i="'+i+'" data-k="tipe" aria-label="Tipe pompa">'+opts(CONFIG.TYPES,u.tipe,'Pilih tipe pompa')+'</select></th>'});
+ h+='</tr></thead><tbody>';
+ ROWS.forEach(r=>{
+  if(r.sec){h+='<tr class="sec"><td colspan="'+(n+1)+'">'+r.sec+'</td></tr>';return}
+  if(r.sub){h+='<tr class="sub"><td colspan="'+(n+1)+'">'+r.sub+'</td></tr>';return}
+  h+='<tr><th class="c1" scope="row">'+r.l+(r.u?' <small>('+r.u+')</small>':'')+'</th>';
+  units.forEach((u,i)=>{const v=u[r.k]==null?'':u[r.k],a='data-i="'+i+'" data-k="'+r.k+'" aria-label="'+esc(r.l)+' unit '+(i+1)+'"';
+   h+='<td>'+(r.t==='select'?'<select '+a+'>'+opts(r.o,v,'Pilih')+'</select>':'<input '+a+' type="'+r.t+'" '+(r.s?'step="'+r.s+'" inputmode="decimal" ':'')+'value="'+esc(v)+'"'+(over(r.k,v)?' class="alert"':'')+'>')+'</td>'});
+  h+='</tr>'});
+ $('#tbl').innerHTML=h+'</tbody>';
 }
-
-/* ============ UNIT POMPA ============ */
-function addUnit(u = {}) {
-  unitCount++;
-  const el = document.createElement('div');
-  el.className = 'unit';
-  el.innerHTML =
-    '<div class="unit-head">' +
-      '<input class="u-nama" type="text" aria-label="Nama unit pompa">' +
-      '<button type="button" class="ghost u-del" aria-label="Hapus unit ini">Hapus</button>' +
-    '</div>' +
-    '<div class="pair">' +
-      '<label>Vibrasi (mm/s)<input class="u-vib" type="number" inputmode="decimal" step="0.1" min="0"></label>' +
-      '<label>Temperatur (°C)<input class="u-temp" type="number" inputmode="decimal" step="0.1" min="0"></label>' +
-    '</div>' +
-    '<p class="u-flag" hidden>Melewati batas. Catat penyebabnya di catatan lapangan.</p>';
-  $('.u-nama', el).value = u.nama != null ? u.nama : 'Pompa ' + unitCount;
-  $('.u-vib', el).value = u.vibrasi != null ? u.vibrasi : '';
-  $('.u-temp', el).value = u.temperatur != null ? u.temperatur : '';
-  $('#units').appendChild(el);
-  paint(el);
-}
-
-// Beri warna merah jika di atas batas
-function paint(el) {
-  const v = parseFloat($('.u-vib', el).value);
-  const t = parseFloat($('.u-temp', el).value);
-  const hv = v > CONFIG.LIMIT_VIB;
-  const ht = t > CONFIG.LIMIT_TEMP;
-  $('.u-vib', el).classList.toggle('alert', hv);
-  $('.u-temp', el).classList.toggle('alert', ht);
-  el.classList.toggle('abnormal', hv || ht);
-  $('.u-flag', el).hidden = !(hv || ht);
-}
-
-$('#units').addEventListener('input', e => {
-  const el = e.target.closest('.unit');
-  if (el) paint(el);
-});
-$('#units').addEventListener('click', e => {
-  if (e.target.classList.contains('u-del')) e.target.closest('.unit').remove();
-});
-$('#btn-add').addEventListener('click', () => {
-  for (let i = 0; i < CONFIG.UNITS_PER_ADD; i++) addUnit();
-});
-
-/* ============ FORM ============ */
-function collect() {
-  const units = [...document.querySelectorAll('.unit')].map(el => ({
-    nama: $('.u-nama', el).value.trim(),
-    vibrasi: $('.u-vib', el).value,
-    temperatur: $('.u-temp', el).value
-  })).filter(u => u.vibrasi !== '' || u.temperatur !== '');
-
-  const shift = document.querySelector('input[name=shift]:checked');
-  return {
-    lokasi: $('#lokasi').value,
-    tanggal: $('#tanggal').value,
-    shift: shift ? shift.value : '',
-    operator: $('#operator').value.trim(),
-    supervisor: $('#supervisor').value.trim(),
-    catatan: $('#catatan').value.trim(),
-    units: units
-  };
-}
-
-function validate(r) {
-  if (!r.lokasi) return 'Pilih lokasi kerja.';
-  if (!r.tanggal) return 'Isi tanggal.';
-  if (!r.shift) return 'Pilih shift Day atau Night.';
-  if (!r.operator) return 'Isi nama operator.';
-  if (!r.supervisor) return 'Isi nama supervisor.';
-  if (!r.units.length) return 'Isi minimal satu unit pompa.';
-  for (const u of r.units) {
-    if (!u.nama) return 'Setiap unit pompa perlu nama.';
-    if (u.vibrasi === '' || u.temperatur === '') {
-      return 'Lengkapi vibrasi dan temperatur untuk ' + u.nama + '.';
-    }
-  }
-  return '';
-}
-
-function fill(r) {
-  $('#lokasi').value = r.lokasi;
-  $('#tanggal').value = r.tanggal;
-  const s = document.querySelector('input[name=shift][value="' + r.shift + '"]');
-  if (s) s.checked = true;
-  $('#operator').value = r.operator;
-  $('#supervisor').value = r.supervisor;
-  $('#catatan').value = r.catatan || '';
-  $('#units').innerHTML = '';
-  unitCount = 0;
-  r.units.forEach(u => addUnit(u));
-}
-
-function setMode() {
-  $('#revisi').hidden = !revisionId;
-  $('#btn-submit').textContent = revisionId ? 'Update revisi' : 'Kirim laporan';
-}
-
-function resetForm() {
-  revisionId = null;
-  $('#form').reset();
-  $('#tanggal').value = today();
-  const who = store.get(KEY.who, {});
-  $('#operator').value = who.operator || '';
-  $('#supervisor').value = who.supervisor || '';
-  $('#units').innerHTML = '';
-  unitCount = 0;
-  for (let i = 0; i < CONFIG.UNITS_PER_ADD; i++) addUnit();
-  setMode();
-}
-
-$('#form').addEventListener('submit', e => {
-  e.preventDefault();
-  const r = collect();
-  const err = validate(r);
-  if (err) return toast(err, true);
-
-  const reportId = revisionId || uid();
-  const report = Object.assign({ reportId: reportId }, r);
-  const action = revisionId ? 'update' : 'submit';
-
-  // Satu laporan hanya boleh punya satu entri di antrean
-  const queue = store.get(KEY.queue, []).filter(i => i.data.reportId !== reportId);
-  queue.push({ action: action, data: report });
-  store.set(KEY.queue, queue);
-  store.set(KEY.last, report);
-  store.set(KEY.who, { operator: r.operator, supervisor: r.supervisor });
-
-  const abnormal = r.units.filter(u =>
-    Number(u.vibrasi) > CONFIG.LIMIT_VIB || Number(u.temperatur) > CONFIG.LIMIT_TEMP).length;
-  toast((action === 'update' ? 'Revisi disimpan.' : 'Laporan disimpan.') +
-        (abnormal ? ' ' + abnormal + ' unit melewati batas.' : ''));
-
-  resetForm();
-  renderStatus();
-  flush();
-});
-
-$('#btn-edit').addEventListener('click', () => {
-  const last = store.get(KEY.last, null);
-  if (!last) return toast('Belum ada laporan terakhir di perangkat ini.', true);
-  fill(last);
-  revisionId = last.reportId;
-  $('#revisi-info').textContent = last.lokasi + ', ' + last.tanggal + ', shift ' + last.shift;
-  setMode();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-});
-
-$('#btn-batal').addEventListener('click', resetForm);
-$('#btn-clear').addEventListener('click', () => {
-  if (confirm('Hapus semua isian di form ini?')) resetForm();
-});
-
-/* ============ ANTREAN OFFLINE DAN SINKRONISASI ============ */
-function renderStatus() {
-  const on = navigator.onLine;
-  const n = store.get(KEY.queue, []).length;
-  $('#net').textContent = on ? 'Online' : 'Offline';
-  $('#net').className = 'net ' + (on ? 'on' : 'off');
-  $('#qcount').textContent = n;
-  $('#btn-sync').disabled = !on || n === 0;
-}
-
-let flushing = false;
-async function flush(manual) {
-  if (flushing || !navigator.onLine) return;
-  const queue = store.get(KEY.queue, []);
-  if (!queue.length) return;
-  if (CONFIG.API_URL.indexOf('GANTI') === 0) {
-    return toast('URL Web App belum diisi di pengaturan.', true);
-  }
-
-  flushing = true;
-  try {
-    while (queue.length) {
-      // text/plain menghindari preflight CORS yang tidak didukung Apps Script
-      const res = await fetch(CONFIG.API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(queue[0])
-      });
-      const out = await res.json();
-      if (!out.ok) throw new Error(out.error || 'Server menolak data');
-      queue.shift();
-      store.set(KEY.queue, queue);
-      renderStatus();
-    }
-    toast('Semua laporan sudah terkirim.');
-  } catch (err) {
-    toast('Belum bisa sinkron. Data tetap aman di antrean.', true);
-  } finally {
-    flushing = false;
-    renderStatus();
-  }
-}
-
-$('#btn-sync').addEventListener('click', () => flush(true));
-window.addEventListener('online', () => { renderStatus(); flush(); });
-window.addEventListener('offline', renderStatus);
-
-/* ============ MULAI ============ */
-CONFIG.LOKASI.forEach(l => {
-  const o = document.createElement('option');
-  o.value = l; o.textContent = l;
-  $('#lokasi').appendChild(o);
-});
-resetForm();
-renderStatus();
-flush();
-
-if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+$('#tbl').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;units[+el.dataset.i][k]=el.value;if(BY[k]&&BY[k].max)el.classList.toggle('alert',!!over(k,el.value))});
+$('#tbl').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!=null){units.splice(+d,1);render()}});
+$('#add').onclick=()=>{for(let i=0;i<CONFIG.ADD;i++)units.push(newUnit());render()};
+const filled=u=>ROWS.some(r=>r.k&&u[r.k]!==''&&u[r.k]!=null);
+function collect(){return{lokasi:$('#lokasi').value.trim(),tanggal:$('#tanggal').value,shift:$('#shift').value,operator:$('#operator').value.trim(),supervisor:$('#supervisor').value.trim(),catatan:$('#catatan').value.trim(),units:units.filter(filled).map(u=>Object.assign({},u))}}
+function validate(r){
+ if(!r.lokasi)return'Isi lokasi kerja.';if(!r.tanggal)return'Isi tanggal.';if(!r.operator)return'Isi nama operator.';if(!r.supervisor)return'Isi nama supervisor.';
+ if(!r.units.length)return'Isi data minimal satu unit pompa.';
+ for(const u of r.units)if(!String(u.nama||'').trim())return'Setiap unit pompa perlu nama.';
+ return''}
+function setMode(){$('#rev').hidden=!revId;$('#submit').textContent=revId?'Update revisi':'Submit data'}
+function reset(){revId=null;seq=0;$('#form').reset();$('#tanggal').value=today();const w=store.get(KEY.who,{});$('#operator').value=w.operator||'';$('#supervisor').value=w.supervisor||'';units=[newUnit(),newUnit()];render();setMode()}
+$('#form').addEventListener('submit',e=>{
+ e.preventDefault();const r=collect(),err=validate(r);if(err)return toast(err,true);
+ const id=revId||uid(),rep=Object.assign({reportId:id},r),act=revId?'update':'submit';
+ const q=store.get(KEY.q,[]).filter(i=>i.data.reportId!==id);q.push({action:act,data:rep});
+ store.set(KEY.q,q);store.set(KEY.last,rep);store.set(KEY.who,{operator:r.operator,supervisor:r.supervisor});
+ const ab=r.units.filter(u=>Object.keys(u).some(k=>over(k,u[k]))).length;
+ toast((act==='update'?'Revisi disimpan.':'Laporan disimpan.')+(ab?' '+ab+' unit melewati batas.':''));
+ reset();status();flush()});
+$('#edit').onclick=()=>{const l=store.get(KEY.last,null);if(!l)return toast('Belum ada laporan terakhir di perangkat ini.',true);
+ $('#lokasi').value=l.lokasi;$('#tanggal').value=l.tanggal;$('#shift').value=l.shift;$('#operator').value=l.operator;$('#supervisor').value=l.supervisor;$('#catatan').value=l.catatan||'';
+ units=l.units.map(u=>Object.assign({},u));seq=units.length;render();revId=l.reportId;
+ $('#revinfo').textContent=l.lokasi+', '+l.tanggal+', shift '+l.shift;setMode();scrollTo({top:0,behavior:'smooth'})};
+$('#cancel').onclick=reset;
+$('#clear').onclick=()=>{if(confirm('Hapus semua isian di form ini?'))reset()};
+function status(){const on=navigator.onLine,n=store.get(KEY.q,[]).length;$('#net').textContent=on?'Online':'Offline';$('#net').className='net'+(on?'':' off');$('#qc').textContent=n;$('#sync').disabled=!on||!n}
+let busy=false;
+async function flush(){
+ if(busy||!navigator.onLine)return;const q=store.get(KEY.q,[]);if(!q.length)return;
+ if(CONFIG.API_URL.indexOf('GANTI')===0)return toast('URL Web App belum diisi di pengaturan.',true);
+ busy=true;
+ try{while(q.length){
+  const res=await fetch(CONFIG.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q[0])});
+  const o=await res.json();if(!o.ok)throw new Error(o.error||'Server menolak data');
+  q.shift();store.set(KEY.q,q);status()}
+  toast('Semua laporan sudah terkirim.')}
+ catch(err){toast('Belum bisa sinkron. Data tetap aman di antrean.',true)}
+ finally{busy=false;status()}}
+$('#sync').onclick=flush;
+addEventListener('online',()=>{status();flush()});addEventListener('offline',status);
+reset();status();flush();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
