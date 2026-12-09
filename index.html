@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#006837">
 <link rel="manifest" href="manifest.json">
-<title>MONITORING HARIAN POMPA</title>
+<title>Monitoring Harian Pompa</title>
 <style>
 :root{--g:#006837;--gd:#004d29;--ink:#1b2420;--mut:#5d6b64;--line:#d2dbd5;--bg:#f1f5f2;--red:#c62828;--rbg:#fdeceb;--r:8px}
 *{box-sizing:border-box}
@@ -28,17 +28,19 @@ textarea{min-height:80px}
 .rev[hidden]{display:none}
 .rev p{margin:0 0 8px}
 .hint{margin:0 0 10px;font-size:13px;color:var(--mut)}
-.wrap{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
 table{border-collapse:separate;border-spacing:0;min-width:100%;background:#fff}
 th,td{padding:5px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:150px;text-align:left}
 td input,td select{margin:0;padding:7px 8px}
-thead th{position:sticky;top:0;z-index:3;background:#e4efe8;vertical-align:top}
+thead th{background:#e4efe8;vertical-align:top}
 .c1{position:sticky;left:0;z-index:2;min-width:190px;background:#f6f9f7;font-weight:600;font-size:14px}
 thead .c1{z-index:4;background:#e4efe8}
-.c1 small{color:var(--mut);font-weight:400}
-.uh{display:flex;gap:4px;margin-bottom:4px}.uh input{margin:0;font-weight:700}
-.uh .x{border:0;background:none;color:var(--red);font-size:22px;line-height:1;padding:0 6px;cursor:pointer}
+.su{min-width:64px;text-align:center;color:var(--mut);font-size:13px;background:#fafcfb}
+.un{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--g);margin-bottom:4px}
+.uh input{margin:0 0 4px;font-weight:700;text-align:center}
+.un .x{border:1px solid #f3b8b4;background:var(--rbg);color:var(--red);border-radius:6px;font-size:18px;line-height:1;padding:2px 8px;cursor:pointer}
 th select{margin:0}
+@media(max-width:600px){main{padding:12px 8px 40px}.card{padding:10px}th,td{min-width:96px;padding:4px}.c1{min-width:84px;width:84px;font-size:12px}.su{min-width:44px;width:44px;font-size:11px}td input,td select,th input,th select{padding:6px 4px;font-size:14px}.sec td,.sub td{font-size:12px}}
 .sec td{background:var(--g);color:#fff;font-weight:700}
 .sub td{background:#e4efe8;font-weight:700;font-size:13px}
 input.alert{background:var(--rbg);border-color:var(--red);color:var(--red);font-weight:700}
@@ -64,9 +66,9 @@ input.alert{background:var(--rbg);border-color:var(--red);color:var(--red);font-
 <label>Supervisor (diperiksa oleh)<input id="supervisor" placeholder="Nama supervisor"></label>
 </div>
 <div class="card">
-<p class="hint">Kolom otomatis berwarna merah jika vibrasi lebih dari 7,9 mm/s atau temperatur lebih dari 100 °C. Geser tabel ke samping untuk melihat unit lain.</p>
+<p class="hint">Kolom otomatis berwarna merah jika vibrasi lebih dari 7,9 mm/s atau temperatur lebih dari 100 °C. Jika unit lebih dari 1, geser tabel ke samping.</p>
 <div class="wrap"><table id="tbl"></table></div>
-<button type="button" id="add" class="btn">+ Tambah unit pompa (2 unit)</button>
+<button type="button" id="add" class="btn">+ Tambah unit pompa</button>
 </div>
 <div class="card"><label>Catatan lapangan / temuan abnormal<textarea id="catatan" placeholder="Tuliskan jika ada vibrasi tinggi, kebocoran seal, atau status standby..."></textarea></label></div>
 <div class="acts"><button type="button" id="edit" class="btn">Edit laporan terakhir</button><button type="button" id="clear" class="btn">Bersihkan semua</button><button type="submit" id="submit" class="btn p">Submit data</button></div>
@@ -74,7 +76,7 @@ input.alert{background:var(--rbg);border-color:var(--red);color:var(--red);font-
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
-const CONFIG={API_URL:'https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',ADD:2,
+const CONFIG={API_URL:'GANTI_DENGAN_URL_WEB_APP',ADD:1,
  TYPES:['WILO FD 200 EM','WILO FD 200 H','WILO FD 150','KSB LSA 6x8','KSB LCC 150','KSB ISPD 150 HH']};
 const POS=[['pn','Pompa, posisi NDE'],['pd','Pompa, posisi DE'],['dd','Driver, posisi DE'],['dn','Driver, posisi NDE']];
 const AX=[['a','(A) Axial'],['h','(H) Horizontal'],['v','(V) Vertical']];
@@ -102,13 +104,13 @@ const opts=(list,val,ph)=>'<option value="">'+ph+'</option>'+list.map(o=>'<optio
 function newUnit(){seq++;return{nama:'Pompa '+seq,tipe:''}}
 function render(){
  const n=units.length;
- let h='<thead><tr><th class="c1">Deskripsi / parameter</th>';
- units.forEach((u,i)=>{h+='<th><div class="uh"><input data-i="'+i+'" data-k="nama" value="'+esc(u.nama)+'" placeholder="Unit pompa" aria-label="Nama unit '+(i+1)+'">'+(n>1?'<button type="button" class="x" data-del="'+i+'" aria-label="Hapus unit">×</button>':'')+'</div><select data-i="'+i+'" data-k="tipe" aria-label="Tipe pompa">'+opts(CONFIG.TYPES,u.tipe,'Pilih tipe pompa')+'</select></th>'});
+ let h='<thead><tr><th class="c1">Deskripsi / parameter</th><th class="su">Satuan</th>';
+ units.forEach((u,i)=>{h+='<th><div class="un"><span>UNIT #'+(i+1)+'</span>'+(n>1?'<button type="button" class="x" data-del="'+i+'" aria-label="Hapus unit">×</button>':'')+'</div><div class="uh"><input data-i="'+i+'" data-k="nama" value="'+esc(u.nama)+'" placeholder="Unit pompa" aria-label="Nama unit '+(i+1)+'">'+'</div><select data-i="'+i+'" data-k="tipe" aria-label="Tipe pompa">'+opts(CONFIG.TYPES,u.tipe,'Pilih tipe pompa')+'</select></th>'});
  h+='</tr></thead><tbody>';
  ROWS.forEach(r=>{
-  if(r.sec){h+='<tr class="sec"><td colspan="'+(n+1)+'">'+r.sec+'</td></tr>';return}
-  if(r.sub){h+='<tr class="sub"><td colspan="'+(n+1)+'">'+r.sub+'</td></tr>';return}
-  h+='<tr><th class="c1" scope="row">'+r.l+(r.u?' <small>('+r.u+')</small>':'')+'</th>';
+  if(r.sec){h+='<tr class="sec"><td colspan="'+(n+2)+'">'+r.sec+'</td></tr>';return}
+  if(r.sub){h+='<tr class="sub"><td colspan="'+(n+2)+'">'+r.sub+'</td></tr>';return}
+  h+='<tr><th class="c1" scope="row">'+r.l+'</th><td class="su">'+(r.u||'-')+'</td>';
   units.forEach((u,i)=>{const v=u[r.k]==null?'':u[r.k],a='data-i="'+i+'" data-k="'+r.k+'" aria-label="'+esc(r.l)+' unit '+(i+1)+'"';
    h+='<td>'+(r.t==='select'?'<select '+a+'>'+opts(r.o,v,'Pilih')+'</select>':'<input '+a+' type="'+r.t+'" '+(r.s?'step="'+r.s+'" inputmode="decimal" ':'')+'value="'+esc(v)+'"'+(over(r.k,v)?' class="alert"':'')+'>')+'</td>'});
   h+='</tr>'});
@@ -125,7 +127,7 @@ function validate(r){
  for(const u of r.units)if(!String(u.nama||'').trim())return'Setiap unit pompa perlu nama.';
  return''}
 function setMode(){$('#rev').hidden=!revId;$('#submit').textContent=revId?'Update revisi':'Submit data'}
-function reset(){revId=null;seq=0;$('#form').reset();$('#tanggal').value=today();const w=store.get(KEY.who,{});$('#operator').value=w.operator||'';$('#supervisor').value=w.supervisor||'';units=[newUnit(),newUnit()];render();setMode()}
+function reset(){revId=null;seq=0;$('#form').reset();$('#tanggal').value=today();const w=store.get(KEY.who,{});$('#operator').value=w.operator||'';$('#supervisor').value=w.supervisor||'';units=[newUnit()];render();setMode()}
 $('#form').addEventListener('submit',e=>{
  e.preventDefault();const r=collect(),err=validate(r);if(err)return toast(err,true);
  const id=revId||uid(),rep=Object.assign({reportId:id},r),act=revId?'update':'submit';
