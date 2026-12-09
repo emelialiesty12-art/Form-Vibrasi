@@ -1,0 +1,9 @@
+{
+  "name": "Monitoring Harian Pompa",
+  "short_name": "Monitoring Pompa",
+  "lang": "id",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f2",
+  "theme_color": "#006837"
+}
