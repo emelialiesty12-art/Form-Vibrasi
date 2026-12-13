@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#006837">
+<link rel="manifest" href="manifest.json">
+<title>Monitoring Harian Pompa</title>
+<style>
+:root{--g:#006837;--gd:#004d29;--ink:#1b2420;--mut:#5d6b64;--line:#d2dbd5;--bg:#f1f5f2;--red:#c62828;--rbg:#fdeceb;--r:8px}
+*{box-sizing:border-box}
+html,body{overscroll-behavior-y:contain}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--g);color:#fff}
+.net{font-weight:600}.net::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:#7dffb0}
+.net.off::before{background:#ffb4a8}
+.q{margin-left:auto;font-size:14px}
+.bar button{background:none;color:#fff;border:1.5px solid #fff;border-radius:var(--r);padding:6px 12px;font:inherit;font-size:14px;font-weight:600}
+.bar button:disabled{opacity:.45}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 48px}
+h1{margin:6px 0 2px;font-size:26px;color:var(--gd)}.sub{margin:0 0 16px;color:var(--mut)}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut)}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px 10px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:6px}
+textarea{min-height:80px}
+:focus-visible{outline:3px solid #3d9b6b;outline-offset:1px}
+.rev{margin:0 0 16px;padding:12px 14px;background:#fff7e0;border:1px solid #e3c25a;border-radius:var(--r)}
+.rev[hidden]{display:none}
+.rev p{margin:0 0 8px}
+.hint{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px}
+table{border-collapse:separate;border-spacing:0;min-width:100%;background:#fff}
+th,td{padding:5px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:150px;text-align:left}
+td input,td select{margin:0;padding:7px 8px}
+thead th{background:#e4efe8;vertical-align:top}
+.c1{position:sticky;left:0;z-index:2;min-width:190px;background:#f6f9f7;font-weight:600;font-size:14px}
+thead .c1{z-index:4;background:#e4efe8}
+.su{min-width:64px;text-align:center;color:var(--mut);font-size:13px;background:#fafcfb}
+.un{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--g);margin-bottom:4px}
+.uh input{margin:0 0 4px;font-weight:700;text-align:center}
+.un .x{border:1px solid #f3b8b4;background:var(--rbg);color:var(--red);border-radius:6px;font-size:18px;line-height:1;padding:2px 8px;cursor:pointer}
+th select{margin:0}
+@media(max-width:600px){main{padding:12px 8px 40px}.card{padding:10px}th,td{min-width:96px;padding:4px}.c1{min-width:84px;width:84px;font-size:12px}.su{min-width:44px;width:44px;font-size:11px}td input,td select,th input,th select{padding:6px 4px;font-size:14px}.sec td,.sub td{font-size:12px}}
+.sec td{background:var(--g);color:#fff;font-weight:700}
+.sub td{background:#e4efe8;font-weight:700;font-size:13px}
+input.alert{background:var(--rbg);border-color:var(--red);color:var(--red);font-weight:700}
+.btn{padding:12px 16px;font:inherit;font-weight:700;border-radius:var(--r);border:1.5px solid var(--g);background:#fff;color:var(--g);cursor:pointer}
+.btn.p{background:var(--g);color:#fff}
+.acts{display:grid;gap:10px}@media(min-width:560px){.acts{grid-template-columns:1fr 1fr 1.4fr}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 16px;background:var(--ink);color:#fff;border-radius:var(--r);font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}#toast.err{background:var(--red)}
+</style>
+</head>
+<body>
+<div class="bar"><span id="net" class="net">Online</span><span class="q">Antrean: <b id="qc">0</b> laporan</span><button type="button" id="sync">Sync sekarang</button></div>
+<main>
+<h1>Monitoring harian pompa</h1>
+<p class="sub">Mine water management &amp; dewatering operations</p>
+<div id="rev" class="rev" hidden><p><strong>Mode revisi laporan terakhir</strong> (<span id="revinfo"></span>)<br>Perbaiki angka yang salah, lalu tekan <strong>Update revisi</strong> untuk menimpa data sebelumnya.</p><button type="button" id="cancel" class="btn">Batal revisi</button></div>
+<form id="form" novalidate>
+<div class="card grid">
+<label>Lokasi kerja<input id="lokasi" placeholder="Contoh: Sump Asahan"></label>
+<label>Tanggal<input id="tanggal" type="date"></label>
+<label>Shift<select id="shift"><option value="DAY">DAY</option><option value="NIGHT">NIGHT</option></select></label>
+<label>Operator (dibuat oleh)<input id="operator" placeholder="Nama mekanik / operator" autocomplete="name"></label>
+<label>Supervisor (diperiksa oleh)<input id="supervisor" placeholder="Nama supervisor"></label>
+</div>
+<div class="card">
+<p class="hint">Kolom otomatis berwarna merah jika vibrasi lebih dari 7,9 mm/s atau temperatur lebih dari 100 °C. Jika unit lebih dari 1, geser tabel ke samping.</p>
+<div class="wrap"><table id="tbl"></table></div>
+<button type="button" id="add" class="btn">+ Tambah unit pompa</button>
+</div>
+<div class="card"><label>Catatan lapangan / temuan abnormal<textarea id="catatan" placeholder="Tuliskan jika ada vibrasi tinggi, kebocoran seal, atau status standby..."></textarea></label></div>
+<div class="acts"><button type="button" id="edit" class="btn">Edit laporan terakhir</button><button type="button" id="clear" class="btn">Bersihkan semua</button><button type="submit" id="submit" class="btn p">Submit data</button></div>
+</form>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+const CONFIG={API_URL:'https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',ADD:1,
+ TYPES:['WILO FD 200 EM','WILO FD 200 H','WILO FD 150','KSB LSA 6x8','KSB LCC 150','KSB ISPD 150 HH']};
+const POS=[['pn','Pompa, posisi NDE'],['pd','Pompa, posisi DE'],['dd','Driver, posisi DE'],['dn','Driver, posisi NDE']];
+const AX=[['a','(A) Axial'],['h','(H) Horizontal'],['v','(V) Vertical']];
+const N=(k,l,u,s)=>({k,l,u,t:'number',s:s||'any'});
+const ROWS=[{k:'waktu',l:'Waktu pengambilan',u:'WITA',t:'time'},
+ {k:'driver',l:'Driver',t:'select',o:['Diesel Engine','Elektrik Motor']},
+ {k:'status',l:'Status',t:'select',o:['RUN','STDBY','BD']},
+ N('flow','Flow (Q)','m³/h'),N('pd','Discharge pressure (Pd)','bar'),N('ps','Suction pressure (Ps)','bar'),
+ N('speed','Speed','rpm','1'),N('sg','SG'),N('hm','Hour meter (HM)','hour'),N('wl','Water level','m'),
+ {sec:'Vibrasi (maks 7,9 mm/s)'}];
+POS.forEach(p=>{ROWS.push({sub:p[1]});AX.forEach(a=>{const r=N('v_'+p[0]+'_'+a[0],a[1],'mm/s','0.1');r.max=7.9;ROWS.push(r)})});
+ROWS.push({sec:'Temperatur (maks 100 °C)'});
+POS.forEach(p=>{const r=N('t_'+p[0],p[1],'°C','0.1');r.max=100;ROWS.push(r)});
+const BY={};ROWS.forEach(r=>{if(r.k)BY[r.k]=r});
+const KEY={q:'pompa2.queue',last:'pompa2.last',who:'pompa2.who'};
+const $=s=>document.querySelector(s);
+const store={get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>'R'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const over=(k,v)=>BY[k]&&BY[k].max&&parseFloat(v)>BY[k].max;
+let units=[],revId=null,seq=0,tt;
+function toast(m,e){const t=$('#toast');t.textContent=m;t.className='show'+(e?' err':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3800)}
+const opts=(list,val,ph)=>'<option value="">'+ph+'</option>'+list.map(o=>'<option'+(o===val?' selected':'')+'>'+esc(o)+'</option>').join('');
+function newUnit(){seq++;return{nama:'Pompa '+seq,tipe:''}}
+function render(){
+ const n=units.length;
+ let h='<thead><tr><th class="c1">Deskripsi / parameter</th><th class="su">Satuan</th>';
+ units.forEach((u,i)=>{h+='<th><div class="un"><span>UNIT #'+(i+1)+'</span>'+(n>1?'<button type="button" class="x" data-del="'+i+'" aria-label="Hapus unit">×</button>':'')+'</div><div class="uh"><input data-i="'+i+'" data-k="nama" value="'+esc(u.nama)+'" placeholder="Unit pompa" aria-label="Nama unit '+(i+1)+'">'+'</div><select data-i="'+i+'" data-k="tipe" aria-label="Tipe pompa">'+opts(CONFIG.TYPES,u.tipe,'Pilih tipe pompa')+'</select></th>'});
+ h+='</tr></thead><tbody>';
+ ROWS.forEach(r=>{
+  if(r.sec){h+='<tr class="sec"><td colspan="'+(n+2)+'">'+r.sec+'</td></tr>';return}
+  if(r.sub){h+='<tr class="sub"><td colspan="'+(n+2)+'">'+r.sub+'</td></tr>';return}
+  h+='<tr><th class="c1" scope="row">'+r.l+'</th><td class="su">'+(r.u||'-')+'</td>';
+  units.forEach((u,i)=>{const v=u[r.k]==null?'':u[r.k],a='data-i="'+i+'" data-k="'+r.k+'" aria-label="'+esc(r.l)+' unit '+(i+1)+'"';
+   h+='<td>'+(r.t==='select'?'<select '+a+'>'+opts(r.o,v,'Pilih')+'</select>':'<input '+a+' type="'+r.t+'" '+(r.s?'step="'+r.s+'" inputmode="decimal" ':'')+'value="'+esc(v)+'"'+(over(r.k,v)?' class="alert"':'')+'>')+'</td>'});
+  h+='</tr>'});
+ $('#tbl').innerHTML=h+'</tbody>';
+}
+$('#tbl').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;units[+el.dataset.i][k]=el.value;if(BY[k]&&BY[k].max)el.classList.toggle('alert',!!over(k,el.value))});
+$('#tbl').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!=null){units.splice(+d,1);render()}});
+$('#add').onclick=()=>{for(let i=0;i<CONFIG.ADD;i++)units.push(newUnit());render()};
+const filled=u=>ROWS.some(r=>r.k&&u[r.k]!==''&&u[r.k]!=null);
+function collect(){return{lokasi:$('#lokasi').value.trim(),tanggal:$('#tanggal').value,shift:$('#shift').value,operator:$('#operator').value.trim(),supervisor:$('#supervisor').value.trim(),catatan:$('#catatan').value.trim(),units:units.filter(filled).map(u=>Object.assign({},u))}}
+function validate(r){
+ if(!r.lokasi)return'Isi lokasi kerja.';if(!r.tanggal)return'Isi tanggal.';if(!r.operator)return'Isi nama operator.';if(!r.supervisor)return'Isi nama supervisor.';
+ if(!r.units.length)return'Isi data minimal satu unit pompa.';
+ for(const u of r.units)if(!String(u.nama||'').trim())return'Setiap unit pompa perlu nama.';
+ return''}
+function setMode(){$('#rev').hidden=!revId;$('#submit').textContent=revId?'Update revisi':'Submit data'}
+function reset(){revId=null;seq=0;$('#form').reset();$('#tanggal').value=today();const w=store.get(KEY.who,{});$('#operator').value=w.operator||'';$('#supervisor').value=w.supervisor||'';units=[newUnit()];render();setMode()}
+$('#form').addEventListener('submit',e=>{
+ e.preventDefault();const r=collect(),err=validate(r);if(err)return toast(err,true);
+ const id=revId||uid(),rep=Object.assign({reportId:id},r),act=revId?'update':'submit';
+ const q=store.get(KEY.q,[]).filter(i=>i.data.reportId!==id);q.push({action:act,data:rep});
+ store.set(KEY.q,q);store.set(KEY.last,rep);store.set(KEY.who,{operator:r.operator,supervisor:r.supervisor});
+ const ab=r.units.filter(u=>Object.keys(u).some(k=>over(k,u[k]))).length;
+ toast((act==='update'?'Revisi disimpan.':'Laporan disimpan.')+(ab?' '+ab+' unit melewati batas.':''));
+ reset();status();flush()});
+$('#edit').onclick=()=>{const l=store.get(KEY.last,null);if(!l)return toast('Belum ada laporan terakhir di perangkat ini.',true);
+ $('#lokasi').value=l.lokasi;$('#tanggal').value=l.tanggal;$('#shift').value=l.shift;$('#operator').value=l.operator;$('#supervisor').value=l.supervisor;$('#catatan').value=l.catatan||'';
+ units=l.units.map(u=>Object.assign({},u));seq=units.length;render();revId=l.reportId;
+ $('#revinfo').textContent=l.lokasi+', '+l.tanggal+', shift '+l.shift;setMode();scrollTo({top:0,behavior:'smooth'})};
+$('#cancel').onclick=reset;
+$('#clear').onclick=()=>{if(confirm('Hapus semua isian di form ini?'))reset()};
+function status(){const on=navigator.onLine,n=store.get(KEY.q,[]).length;$('#net').textContent=on?'Online':'Offline';$('#net').className='net'+(on?'':' off');$('#qc').textContent=n;$('#sync').disabled=!on||!n}
+let busy=false;
+async function flush(){
+ if(busy||!navigator.onLine)return;const q=store.get(KEY.q,[]);if(!q.length)return;
+ if(CONFIG.API_URL.indexOf('GANTI')===0)return toast('https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',true);
+ busy=true;
+ try{while(q.length){
+  const res=await fetch(CONFIG.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q[0])});
+  const o=await res.json();if(!o.ok)throw new Error(o.error||'Server menolak data');
+  q.shift();store.set(KEY.q,q);status()}
+  toast('Semua laporan sudah terkirim.')}
+ catch(err){toast('Belum bisa sinkron. Data tetap aman di antrean.',true)}
+ finally{busy=false;status()}}
+$('#sync').onclick=flush;
+addEventListener('online',()=>{status();flush()});addEventListener('offline',status);
+reset();status();flush();
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
