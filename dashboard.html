@@ -7,13 +7,14 @@ header{background:#cfe5f7;color:#1d4468;border-radius:10px;padding:12px;font-wei
 input{font-size:16px;padding:6px;width:45%;border:1px solid #bcd3e6;border-radius:8px}
 .box{background:#fff;border-radius:10px;padding:10px;margin-top:8px;box-shadow:0 1px 3px #1d446822}
 .kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}.kpi div{border-radius:10px;padding:8px 2px;text-align:center;font-size:10px;font-weight:700}.kpi b{display:block;font-size:24px}.kpi small{display:block;font-weight:400;font-size:10px;opacity:.85;margin-top:2px}
+.rep{border-left:4px solid #c62828;background:#fdf3f3;border-radius:6px;padding:6px 8px;margin-top:6px}.rep b{font-size:15px}.rep .tg{float:right;background:#c62828;color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700}.rep small{display:block;color:#5b7a92;margin-top:2px}.rep .m{color:#c62828;font-weight:700}
 .bar{display:grid;grid-template-columns:56px 1fr 38px 74px;gap:6px;align-items:center;margin-top:6px}.bar div{position:relative;background:#e6f0f8;height:14px;border-radius:3px}.bar i{display:block;height:14px;border-radius:3px}.bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #c62828}.bar small{color:#5b7a92;font-size:11px;text-align:right}
 </style></head><body>
 <header>Dashboard Pompa<a href="./">Isi form ›</a></header>
 <div class="box">Tanggal <input type="date" id="tgl"><br><small>Tanggal ini hanya untuk kartu "Unit dipantau / hari"</small><br><small id="info">Memuat...</small></div>
 <div id="isi"></div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',VIB=7.9,TEMP=100,WASPADA=.9;
+const API='https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',VIB=7.9,TEMP=100,WASPADA=.9,ABN_N=3,OK_N=3;
 const UNIT=[...Array.from({length:21},(_,i)=>'ATS'+(100+i)),'MP06','MP08','MP01','MP02','BP01','BP02'];
 const W={ABNORMAL:'#c62828',WASPADA:'#e67700','CEK DATA':'#8064a2',NORMAL:'#2e7d32','TIDAK DIUKUR':'#808080'},BAR='#7ab6e6';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -26,6 +27,19 @@ function olah(r){
  const v=maks('Vib '),t=maks('Temp ');
  const s=v.n>VIB||t.n>TEMP?'ABNORMAL':v.n>=VIB*WASPADA||t.n>=TEMP*WASPADA?'WASPADA':!v.n&&/run/i.test(r['Status unit'])?'CEK DATA':!v.n&&!t.n?'TIDAK DIUKUR':'NORMAL';
  return {tgl:String(r.Tanggal),kirim:String(r['Waktu kirim']),shift:r.Shift,lok:lokasi(r.Lokasi),unit:unit(r['Unit pompa']),v,t,s,cat:r.Catatan}}
+// Unit abnormal berulang: masuk daftar setelah ABN_N pengambilan abnormal berturut-turut,
+// keluar setelah OK_N pengambilan berikutnya normal berturut-turut (abnormal lagi = hitungan normal mulai dari 0)
+function berulang(){
+ const S={};
+ data.filter(x=>UNIT.includes(x.unit)&&(x.v.n||x.t.n)).sort((a,z)=>(a.tgl+a.kirim)<(z.tgl+z.kirim)?-1:1).forEach(x=>{
+  const s=S[x.unit]||={run:[],ep:null},ab=x.v.n>VIB||x.t.n>TEMP;
+  if(ab){
+   if(s.ep){const e=s.ep;e.n++;e.last=x.tgl;e.v=Math.max(e.v,x.v.n);e.t=Math.max(e.t,x.t.n);e.ok=0}
+   else{s.run.push(x);if(s.run.length>=ABN_N){s.ep={unit:x.unit,n:s.run.length,first:s.run[0].tgl,last:x.tgl,v:Math.max(...s.run.map(y=>y.v.n)),t:Math.max(...s.run.map(y=>y.t.n)),ok:0};s.run=[]}}
+  }else{
+   if(s.ep){if(++s.ep.ok>=OK_N)s.ep=null}else s.run=[]
+  }});
+ return Object.values(S).map(s=>s.ep).filter(Boolean).sort((a,z)=>z.n-a.n)}
 function tampil(){
  const hari=$('#tgl').value,ok=x=>UNIT.includes(x.unit),U={};
  // rekap seluruh data: nilai tertinggi per unit + tanggal pengambilan (kalau sama, ambil tanggal terbaru)
@@ -35,10 +49,12 @@ function tampil(){
   if(x.t.n&&x.t.n>=u.t){u.t=x.t.n;u.td=x.tgl}});
  const L=Object.values(U),ab=L.filter(u=>u.v>VIB||u.t>TEMP).length,
   lain=[...new Set(data.map(x=>x.unit).filter(n=>!UNIT.includes(n)))],
-  hariIni=new Set(data.filter(x=>x.tgl===hari&&ok(x)).map(x=>x.unit)).size;
+  D={};
+ data.filter(x=>x.tgl===hari&&ok(x)).forEach(x=>{const d=D[x.unit]||={a:false};if(x.v.n>VIB||x.t.n>TEMP)d.a=true});
+ const hariIni=Object.keys(D).length,normalHari=Object.values(D).filter(d=>!d.a).length,BR=berulang();
  const k=[
   ['TOTAL UNIT',UNIT.length,'#a8cff0','#17405f','terdaftar'],
-  ['UNIT NORMAL',L.length-ab,'#c9e3f7','#17405f','seluruh data'],
+  ['UNIT NORMAL',normalHari+'/'+UNIT.length,'#c9e3f7','#17405f',hari?fmt(hari):'-'],
   ['UNIT ABNORMAL',ab,ab?'#c62828':'#e3eef7',ab?'#fff':'#17405f','seluruh data'],
   ['UNIT DIPANTAU / HARI',hariIni+'/'+UNIT.length,'#dcedfa','#17405f',hari?fmt(hari):'-']];
  const grafik=(judul,f,d,batas,sat)=>{
@@ -46,8 +62,11 @@ function tampil(){
   return '<div class="box"><b>'+judul+'</b> <small>(tertinggi per unit dari seluruh data, batas '+batas+' '+sat+')</small>'+
    (A.map(x=>'<div class="bar"><span>'+x.unit+'</span><div><i style="width:'+x[f]/max*100+'%;background:'+(x[f]>batas?W.ABNORMAL:BAR)+'"></i><u style="left:'+batas/max*100+'%"></u></div><b>'+r1(x[f])+'</b><small>'+fmt(x[d])+'</small></div>').join('')||'<p>Belum ada pengecekan.</p>')+'</div>'};
  $('#isi').innerHTML='<div class="kpi">'+k.map(([l,v,bg,fg,c])=>'<div style="background:'+bg+';color:'+fg+'"><b>'+v+'</b>'+l+'<small>'+c+'</small></div>').join('')+'</div>'+
+  boxBR(BR)+
   (lain.length?'<p><small>Tidak dihitung (di luar daftar unit): '+esc(lain.join(', '))+'</small></p>':'')+
   grafik('Vibrasi','v','vd',VIB,'mm/s')+grafik('Temperatur','t','td',TEMP,'°C')}
+const boxBR=B=>'<div class="box"><b>Unit abnormal berulang</b> <small>(abnormal '+ABN_N+'x pengambilan berturut-turut; keluar dari daftar setelah '+OK_N+'x pengambilan berikutnya normal)</small>'+
+ (B.map(e=>'<div class="rep"><span class="tg">'+e.n+'x abnormal</span><b>'+e.unit+'</b><small>'+(e.v>VIB?'<span class="m">Vib maks '+r1(e.v)+' mm/s</span>':'Vib maks '+r1(e.v)+' mm/s')+' · '+(e.t>TEMP?'<span class="m">Temp maks '+r1(e.t)+' °C</span>':'Temp maks '+r1(e.t)+' °C')+'</small><small>'+fmt(e.first)+(e.last!==e.first?' – '+fmt(e.last):'')+' · pemulihan '+e.ok+'/'+OK_N+' normal</small></div>').join('')||'<p><small>Tidak ada unit abnormal berulang.</small></p>')+'</div>';
 async function muat(){
  try{const o=await(await fetch(API)).json();if(!o.ok)throw Error();data=o.rows.map(olah);tampil();
   const tg=data.map(x=>x.tgl).sort();
