@@ -2,23 +2,22 @@
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard Monitoring Pompa</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:760px;padding:10px;font:14px/1.4 system-ui,sans-serif;background:#f1f5f2;color:#1b2420}
-header{background:#006837;color:#fff;border-radius:10px;padding:12px;font-weight:700;font-size:18px}header a{float:right;color:#fff;font-size:13px}
-input{font-size:16px;padding:6px;width:45%;border:1px solid #cdd8d1;border-radius:8px}
-.box{background:#fff;border-radius:10px;padding:10px;margin-top:8px;box-shadow:0 1px 3px #0002}
-.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}.kpi div{color:#fff;border-radius:10px;padding:8px 2px;text-align:center;font-size:10px;font-weight:700}.kpi b{display:block;font-size:24px}
-.alert{background:#c62828;color:#fff;font-weight:700}
-.bar{display:grid;grid-template-columns:70px 1fr 40px;gap:6px;align-items:center;margin-top:6px}.bar div{position:relative;background:#eef1ef;height:14px}.bar i{display:block;height:14px}.bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #c62828}
-.tag{color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700}
+*{box-sizing:border-box}body{margin:0 auto;max-width:760px;padding:10px;font:14px/1.4 system-ui,sans-serif;background:#eef5fb;color:#1d3548}
+header{background:#cfe5f7;color:#1d4468;border-radius:10px;padding:12px;font-weight:700;font-size:18px}header a{float:right;color:#1d4468;font-size:13px}
+input{font-size:16px;padding:6px;width:45%;border:1px solid #bcd3e6;border-radius:8px}
+.box{background:#fff;border-radius:10px;padding:10px;margin-top:8px;box-shadow:0 1px 3px #1d446822}
+.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}.kpi div{border-radius:10px;padding:8px 2px;text-align:center;font-size:10px;font-weight:700}.kpi b{display:block;font-size:24px}.kpi small{display:block;font-weight:400;font-size:10px;opacity:.85;margin-top:2px}
+.bar{display:grid;grid-template-columns:56px 1fr 38px 74px;gap:6px;align-items:center;margin-top:6px}.bar div{position:relative;background:#e6f0f8;height:14px;border-radius:3px}.bar i{display:block;height:14px;border-radius:3px}.bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #c62828}.bar small{color:#5b7a92;font-size:11px;text-align:right}
 </style></head><body>
 <header>Dashboard Pompa<a href="./">Isi form ›</a></header>
-<div class="box">Tanggal <input type="date" id="tgl"><br><small id="info">Memuat...</small></div>
+<div class="box">Tanggal <input type="date" id="tgl"><br><small>Tanggal ini hanya untuk kartu "Unit dipantau / hari"</small><br><small id="info">Memuat...</small></div>
 <div id="isi"></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',VIB=7.9,TEMP=100,WASPADA=.9;
 const UNIT=[...Array.from({length:21},(_,i)=>'ATS'+(100+i)),'MP06','MP08','MP01','MP02','BP01','BP02'];
-const W={ABNORMAL:'#c62828',WASPADA:'#e67700','CEK DATA':'#8064a2',NORMAL:'#2e7d32','TIDAK DIUKUR':'#808080'};
+const W={ABNORMAL:'#c62828',WASPADA:'#e67700','CEK DATA':'#8064a2',NORMAL:'#2e7d32','TIDAK DIUKUR':'#808080'},BAR='#7ab6e6';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>{const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+'/'+m[2]+'/'+m[1]:String(s)},r1=n=>Math.round(n*10)/10;
 let data=[];
 const unit=s=>{const m=String(s).match(/(ATS|BP|MP)\W*?(\d+)/i);return m?m[1].toUpperCase()+m[2].padStart(2,'0'):String(s).trim()};
 const lokasi=s=>/asahan/i.test(s)?'Sump Asahan':/central\s*wara/i.test(s)?'Central Wara':s;
@@ -28,17 +27,31 @@ function olah(r){
  const s=v.n>VIB||t.n>TEMP?'ABNORMAL':v.n>=VIB*WASPADA||t.n>=TEMP*WASPADA?'WASPADA':!v.n&&/run/i.test(r['Status unit'])?'CEK DATA':!v.n&&!t.n?'TIDAK DIUKUR':'NORMAL';
  return {tgl:String(r.Tanggal),kirim:String(r['Waktu kirim']),shift:r.Shift,lok:lokasi(r.Lokasi),unit:unit(r['Unit pompa']),v,t,s,cat:r.Catatan}}
 function tampil(){
- const hari=$('#tgl').value,d=data.filter(x=>x.tgl===hari),U={};
- d.filter(x=>UNIT.includes(x.unit)).forEach(x=>{const u=U[x.unit]||={unit:x.unit,v:0,t:0};u.v=Math.max(u.v,x.v.n);u.t=Math.max(u.t,x.t.n)});
- const L=Object.values(U),ab=L.filter(u=>u.v>VIB||u.t>TEMP).length,lain=[...new Set(d.map(x=>x.unit).filter(n=>!UNIT.includes(n)))];
- const k=[['TOTAL UNIT',UNIT.length,'#203864'],['UNIT NORMAL',L.length-ab,W.NORMAL],['UNIT ABNORMAL',ab,W.ABNORMAL],['UNIT DIPANTAU / HARI',L.length+'/'+UNIT.length,'#4bacc6']];
- const grafik=(judul,f,batas,sat)=>{const max=Math.max(batas*1.2,...L.map(x=>x[f]));return '<div class="box"><b>'+judul+'</b> <small>(tertinggi per unit, batas '+batas+' '+sat+')</small>'+([...L].sort((a,z)=>z[f]-a[f]).map(x=>'<div class="bar"><span>'+x.unit+'</span><div><i style="width:'+x[f]/max*100+'%;background:'+(x[f]>batas?W.ABNORMAL:W.NORMAL)+'"></i><u style="left:'+batas/max*100+'%"></u></div><b>'+x[f]+'</b></div>').join('')||'<p>Belum ada pengecekan.</p>')+'</div>'};
- $('#isi').innerHTML='<div class="kpi">'+k.map(([l,v,c])=>'<div style="background:'+c+'"><b>'+v+'</b>'+l+'</div>').join('')+'</div>'+
- (lain.length?'<p><small>Tidak dihitung (di luar daftar unit): '+esc(lain.join(', '))+'</small></p>':'')+
- grafik('Vibrasi','v',VIB,'mm/s')+grafik('Temperatur','t',TEMP,'°C')}
+ const hari=$('#tgl').value,ok=x=>UNIT.includes(x.unit),U={};
+ // rekap seluruh data: nilai tertinggi per unit + tanggal pengambilan (kalau sama, ambil tanggal terbaru)
+ data.filter(ok).sort((a,z)=>a.tgl<z.tgl?-1:a.tgl>z.tgl?1:0).forEach(x=>{
+  const u=U[x.unit]||={unit:x.unit,v:0,vd:'',t:0,td:''};
+  if(x.v.n&&x.v.n>=u.v){u.v=x.v.n;u.vd=x.tgl}
+  if(x.t.n&&x.t.n>=u.t){u.t=x.t.n;u.td=x.tgl}});
+ const L=Object.values(U),ab=L.filter(u=>u.v>VIB||u.t>TEMP).length,
+  lain=[...new Set(data.map(x=>x.unit).filter(n=>!UNIT.includes(n)))],
+  hariIni=new Set(data.filter(x=>x.tgl===hari&&ok(x)).map(x=>x.unit)).size;
+ const k=[
+  ['TOTAL UNIT',UNIT.length,'#a8cff0','#17405f','terdaftar'],
+  ['UNIT NORMAL',L.length-ab,'#c9e3f7','#17405f','seluruh data'],
+  ['UNIT ABNORMAL',ab,ab?'#c62828':'#e3eef7',ab?'#fff':'#17405f','seluruh data'],
+  ['UNIT DIPANTAU / HARI',hariIni+'/'+UNIT.length,'#dcedfa','#17405f',hari?fmt(hari):'-']];
+ const grafik=(judul,f,d,batas,sat)=>{
+  const A=L.filter(x=>x[f]>0).sort((a,z)=>z[f]-a[f]),max=Math.max(batas*1.2,...A.map(x=>x[f]));
+  return '<div class="box"><b>'+judul+'</b> <small>(tertinggi per unit dari seluruh data, batas '+batas+' '+sat+')</small>'+
+   (A.map(x=>'<div class="bar"><span>'+x.unit+'</span><div><i style="width:'+x[f]/max*100+'%;background:'+(x[f]>batas?W.ABNORMAL:BAR)+'"></i><u style="left:'+batas/max*100+'%"></u></div><b>'+r1(x[f])+'</b><small>'+fmt(x[d])+'</small></div>').join('')||'<p>Belum ada pengecekan.</p>')+'</div>'};
+ $('#isi').innerHTML='<div class="kpi">'+k.map(([l,v,bg,fg,c])=>'<div style="background:'+bg+';color:'+fg+'"><b>'+v+'</b>'+l+'<small>'+c+'</small></div>').join('')+'</div>'+
+  (lain.length?'<p><small>Tidak dihitung (di luar daftar unit): '+esc(lain.join(', '))+'</small></p>':'')+
+  grafik('Vibrasi','v','vd',VIB,'mm/s')+grafik('Temperatur','t','td',TEMP,'°C')}
 async function muat(){
  try{const o=await(await fetch(API)).json();if(!o.ok)throw Error();data=o.rows.map(olah);tampil();
-  $('#info').textContent='Data terakhir masuk: '+(data.map(x=>x.kirim).sort().pop()||'-')+' · diperbarui '+new Date().toLocaleTimeString('id-ID')}
+  const tg=data.map(x=>x.tgl).sort();
+  $('#info').textContent='Rekap data: '+(tg.length?fmt(tg[0])+' – '+fmt(tg[tg.length-1]):'-')+' · terakhir masuk: '+(data.map(x=>x.kirim).sort().pop()||'-')+' · diperbarui '+new Date().toLocaleTimeString('id-ID')}
  catch(e){$('#info').textContent='Gagal memuat data. Cek Apps Script (New version).'}}
 const n=new Date();$('#tgl').value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);$('#tgl').onchange=tampil;muat();setInterval(muat,30000);
 </script></body></html>
