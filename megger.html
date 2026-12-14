@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#006837">
+<title>Megger Test Motor Pompa</title><link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}html,body{overscroll-behavior-y:contain}body{margin:0 auto;max-width:640px;padding:10px;font:15px/1.4 system-ui,sans-serif;background:#f1f5f2;color:#1b2420}
+h1{color:#004d29;font-size:22px;margin:8px 0}a{color:#006837;font-weight:700}
+.c{background:#fff;border:1px solid #d2dbd5;border-radius:8px;padding:12px;margin-top:10px}
+label{display:block;font-size:13px;font-weight:600;margin-top:6px}input{width:100%;font-size:16px;padding:8px;border:1.5px solid #d2dbd5;border-radius:6px;min-width:0}
+.r{display:grid;grid-template-columns:1fr 80px 80px;gap:6px;align-items:center;margin-top:6px;font-size:13px}
+button{font:inherit;font-weight:700;padding:9px 12px;border-radius:8px;border:1.5px solid #006837;background:#fff;color:#006837;margin:8px 6px 0 0}button.p{background:#006837;color:#fff;width:100%}
+#hasil{font-weight:700;text-align:center;font-size:18px}#info{position:sticky;bottom:0;background:#1b2420;color:#fff;padding:8px;border-radius:8px}#info:empty{display:none}
+</style></head><body>
+<h1>Megger test motor pompa</h1><a href="./">‹ Form vibrasi</a> · <a href="dashboard.html">Dashboard</a>
+<form id="f" novalidate>
+<div class="c"><label>Kode unit<input name="kode" list="units" placeholder="Pilih / ketik"></label><datalist id="units"></datalist>
+<label>Tanggal<input name="tanggal" type="date"></label><label>Mechanic<input name="mechanic"></label><label>Leadman<input name="leadman"></label></div>
+<div id="grup"></div>
+<div class="c"><label>Keterangan<input name="ket"></label><p id="hasil"></p></div>
+<button class="p">Simpan data</button><button type="button" id="edit">Edit terakhir</button><button type="button" id="clear">Bersihkan</button><button type="button" id="sync">Sync (<span id="n">0</span>)</button>
+</form><p id="info"></p>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),F=$('#f');
+const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+$('#units').innerHTML=[...Array.from({length:21},(_,i)=>'ATS-'+(100+i)),'MP-06','MP-08','MP-01','MP-02','BP-01','BP-02'].map(u=>'<option value="'+u+'">').join('');
+$('#grup').innerHTML=GRUP.map(([g,j,t])=>'<div class="c"><b>'+j+'</b><div class="r"><span></span><b>Titik 1</b><b>Titik 2</b></div>'+t.map((l,i)=>'<div class="r"><span>'+l+'</span>'+[0,1].map(p=>'<input name="'+g+(i*2+p)+'" inputmode="decimal" aria-label="'+l+' titik '+(p+1)+'">').join('')+'</div>').join('')+(g==='r'?'':'<button type="button" data-ol="'+g+'" data-s="2">OL titik 1</button><button type="button" data-ol="'+g+'" data-s="1">OL semua</button>')+'</div>').join('');
+const baca=()=>Object.fromEntries([...new FormData(F)].map(([k,v])=>[k,v.trim()]));
+const pasang=d=>[...F.elements].forEach(e=>{if(e.name)e.value=d[e.name]??''});
+let id=null;
+const info=m=>$('#info').textContent=m;
+function segar(){const d=baca(),ada=GRUP.some(([g])=>isiGrup(d,g).length);$('#hasil').textContent=ada?'Hasil: '+hitung(d):'';$('#hasil').style.color=ada&&hitung(d)!=='BAIK'?'#c62828':'#006837';$('#n').textContent=ls.get('megger.queue',[]).length;ls.set('megger.draft',{d,id})}
+function baru(){id=null;F.reset();const d=new Date();F.tanggal.value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);segar()}
+F.addEventListener('input',segar);
+F.addEventListener('click',e=>{const g=e.target.dataset.ol;if(!g)return;for(let n=0;n<6;n+=+e.target.dataset.s)if(!F[g+n].value)F[g+n].value='OL';segar()});
+F.addEventListener('submit',e=>{e.preventDefault();const d=baca();
+ if(!d.kode||!d.tanggal||!(d.mechanic||d.leadman))return info('Isi kode unit, tanggal, dan mechanic atau leadman.');
+ for(const [g,j] of GRUP){const v=isiGrup(d,g);if(!v.length)return info('Belum diisi: '+j);if(v.some(x=>!/^(OL|\d+([.,]\d+)?)$/.test(x)))return info('Isi angka atau OL saja: '+j)}
+ GRUP.forEach(([g])=>{for(let n=0;n<6;n++){const v=d[g+n].toUpperCase();d[g+n]=v&&v!=='OL'?Number(v.replace(',','.')):v}});
+ d.reportId=id||'M'+Date.now().toString(36);d.hasil=hitung(d);
+ ls.set('megger.queue',[...ls.get('megger.queue',[]).filter(x=>x.reportId!==d.reportId),d]);ls.set('megger.last',d);
+ info('Tersimpan: '+d.kode+' = '+d.hasil);baru();kirim()});
+let sibuk=false;
+async function kirim(){if(sibuk)return;if(!MEGGER_API)return info('Data masih di HP. URL Apps Script di config.js belum diisi.');sibuk=true;
+ try{let q;while((q=ls.get('megger.queue',[])).length){const o=await(await fetch(MEGGER_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q[0])})).json();if(!o.ok)throw 0;
+  const s=JSON.stringify(q[0]);ls.set('megger.queue',ls.get('megger.queue',[]).filter(x=>JSON.stringify(x)!==s));info('Terkirim: '+q[0].kode)}}
+ catch(e){info('Belum bisa sinkron. Data aman di antrean.')}finally{sibuk=false;segar()}}
+$('#sync').onclick=kirim;addEventListener('online',kirim);
+$('#edit').onclick=()=>{const l=ls.get('megger.last');if(!l)return info('Belum ada data terakhir di HP ini.');pasang(l);id=l.reportId;segar();info('Mode revisi '+l.kode)};
+$('#clear').onclick=()=>{if(confirm('Hapus isian?'))baru()};
+const dr=ls.get('megger.draft');baru();if(dr&&(dr.d.kode||dr.id)){pasang(dr.d);id=dr.id;segar()}kirim();
+let y=0;addEventListener('touchstart',e=>y=e.touches[0].clientY,{passive:true});addEventListener('touchmove',e=>{if(scrollY<=0&&e.touches[0].clientY>y&&e.cancelable)e.preventDefault()},{passive:false});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

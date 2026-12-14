@@ -14,6 +14,9 @@ input{font-size:16px;padding:6px;width:45%;border:1px solid #bcd3e6;border-radiu
 <header>Dashboard Pompa<a href="./">Isi form ›</a></header>
 <div class="box">Tanggal <input type="date" id="tgl"><br><small>Tanggal ini hanya untuk kartu "Unit dipantau / hari"</small><br><small id="info">Memuat...</small></div>
 <div id="isi"></div>
+<div class="box"><b>Track record &amp; pengecekan terakhir</b> <small id="mi">(ketuk unit untuk riwayat)</small><br><input id="cari" placeholder="Cari unit"><div id="track"></div></div>
+<style>summary{padding:8px 0;border-top:1px solid #e6f0f8;cursor:pointer}summary small{display:block;color:#5b7a92}.h{font-size:12px;padding:2px 0 2px 14px}</style>
+<script src="config.js"></script>
 <script>
 const API='https://script.google.com/macros/s/AKfycbxo8BsYyA51pdYeegFL4de-Ayhl8R1fQrye0wUmf5lg0Pg5uhajO9Dow_-R5o517WMQFA/exec',VIB=7.9,TEMP=100,WASPADA=.9,ABN_N=3,OK_N=3;
 const UNIT=[...Array.from({length:21},(_,i)=>'ATS'+(100+i)),'MP06','MP08','MP01','MP02','BP01','BP02'];
@@ -74,9 +77,30 @@ const boxCek=hari=>{
  return '<div class="box"><b>Unit sudah dicek</b> <small>('+(hari?fmt(hari):'-')+' · '+A.length+'/'+UNIT.length+' unit)</small>'+
   (A.map(g=>'<div class="cek"><b>'+g.unit+'</b><small>'+esc([[...g.lok].filter(Boolean).join(', '),[...g.sh].filter(Boolean).join(', '),'Vib '+r1(g.v),'Temp '+r1(g.t)].filter(Boolean).join(' · '))+'</small><span class="st" style="background:'+(g.ab?'#c62828':BAR)+';color:'+(g.ab?'#fff':'#17405f')+'">'+(g.ab?'ABNORMAL':'NORMAL')+'</span></div>').join('')||'<p><small>Belum ada unit yang dicek di tanggal ini.</small></p>')+'</div>'};
 async function muat(){
- try{const o=await(await fetch(API)).json();if(!o.ok)throw Error();data=o.rows.map(olah);tampil();
+ try{const o=await(await fetch(API)).json();if(!o.ok)throw Error();data=o.rows.map(olah);tampil();track();
   const tg=data.map(x=>x.tgl).sort();
   $('#info').textContent='Rekap data: '+(tg.length?fmt(tg[0])+' – '+fmt(tg[tg.length-1]):'-')+' · terakhir masuk: '+(data.map(x=>x.kirim).sort().pop()||'-')+' · diperbarui '+new Date().toLocaleTimeString('id-ID')}
  catch(e){$('#info').textContent='Gagal memuat data. Cek Apps Script (New version).'}}
 const n=new Date();$('#tgl').value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);$('#tgl').onchange=tampil;muat();setInterval(muat,30000);
+</script>
+<script>
+let meg=[];const buka=new Set();
+const lalu=t=>{const n=Math.floor((Date.now()-new Date(t+'T00:00:00'))/864e5);return n<=0?'hari ini':n+' hari lalu'};
+const warna=s=>'<b style="color:'+(/^(ABNORMAL|TIDAK BAIK)/.test(s)?'#c62828':/WASPADA|CEK/.test(s)?'#e67700':'#2e7d32')+'">'+esc(s)+'</b>';
+function track(){
+ const urut=(a,z)=>String(z.tgl).localeCompare(String(a.tgl));
+ const semua=[...new Set([...UNIT,...meg.map(m=>m.unit),...data.map(x=>x.unit)])],q=$('#cari').value.replace(/\W/g,'').toUpperCase();
+ $('#track').innerHTML=semua.filter(u=>u.toUpperCase().includes(q)).map(u=>{
+  const V=data.filter(x=>x.unit===u).sort(urut),M=meg.filter(x=>x.unit===u).sort(urut);
+  const akhir=(x,s)=>x?fmt(x.tgl)+' ('+lalu(x.tgl)+') '+warna(s):'belum ada data';
+  return '<details data-u="'+esc(u)+'"'+(buka.has(u)?' open':'')+'><summary><b>'+esc(u)+'</b><small>Vibrasi: '+akhir(V[0],V[0]&&V[0].s)+'</small><small>Megger: '+akhir(M[0],M[0]&&hitung(M[0]))+'</small></summary>'+
+   M.map(m=>'<div class="h">Megger '+fmt(m.tgl)+' · '+warna(hitung(m))+' · '+GRUP.map(([g,j])=>j.split(' (')[0].replace(' 1000 VDC','')+': '+esc([...new Set(isiGrup(m,g))].join(' / ')||'-')).join(' · ')+' · '+esc(m.mechanic||m.leadman)+(m.ket?' · '+esc(m.ket):'')+'</div>').join('')+
+   V.map(x=>'<div class="h">Vibrasi '+fmt(x.tgl)+' '+esc(x.shift)+' · '+warna(x.s)+' · '+r1(x.v.n)+' mm/s · '+r1(x.t.n)+' °C</div>').join('')+'</details>'}).join('')}
+$('#track').addEventListener('toggle',e=>{const u=e.target.dataset.u;e.target.open?buka.add(u):buka.delete(u)},true);
+$('#cari').oninput=track;
+async function muatMegger(){
+ if(!MEGGER_API){$('#mi').textContent='(megger belum tersambung: isi config.js)';return track()}
+ try{const o=await(await fetch(MEGGER_API)).json();if(!o.ok)throw 0;meg=o.rows.map(r=>({...r,tgl:r.tanggal,unit:unit(r.kode)}));$('#mi').textContent='(ketuk unit untuk riwayat)'}
+ catch(e){$('#mi').textContent='(gagal memuat data megger)'}track()}
+muatMegger();setInterval(muatMegger,30000);
 </script></body></html>

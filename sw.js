@@ -1,7 +1,7 @@
 // Service worker: menyimpan halaman agar bisa dibuka saat offline.
 // Naikkan angka versi CACHE setiap kali index.html diubah.
-const CACHE = 'pompa-v1';
-const FILES = ['./', './index.html', './manifest.json'];
+const CACHE = 'pompa-v2';
+const FILES = ['./', './index.html', './manifest.json', './megger.html', './dashboard.html', './config.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
