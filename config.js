@@ -1,5 +1,5 @@
 // TEMPEL URL /exec Apps Script MEGGER di antara tanda kutip:
-const MEGGER_API = '';
+const MEGGER_API = 'https://script.google.com/macros/s/AKfycbxgqFEFi3rlndZihZzhq9KEtyqi4rf0aUrfRkuTf_FWFPtWQZqDRV-VRecn2yoVc7Rf/exec';
 const BATAS = {res: 5, ins: 1.38};
 const GRUP = [
  ['r','Resistansi belitan (Ohm)',['U1 ke U2','V1 ke V2','W1 ke W2']],
